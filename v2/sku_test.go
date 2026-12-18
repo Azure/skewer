@@ -1083,6 +1083,78 @@ func Test_SKU_IsDirectVirtualizationSupported(t *testing.T) {
 	}
 }
 
+func Test_SKU_TDXCapabilityOverrides(t *testing.T) {
+	features := map[string]struct {
+		capability string
+		supported  func(*SKU) bool
+	}{
+		"accelerated networking": {
+			capability: AcceleratedNetworking,
+			supported:  (*SKU).IsAcceleratedNetworkingSupported,
+		},
+		"ephemeral OS disk": {
+			capability: EphemeralOSDisk,
+			supported:  (*SKU).IsEphemeralOSDiskSupported,
+		},
+	}
+	cases := map[string]struct {
+		confidentialType string
+		capabilityValue  string
+		expect           bool
+	}{
+		"TDX overrides advertised support": {
+			confidentialType: ConfidentialComputingTypeTDX,
+			capabilityValue:  string(CapabilitySupported),
+		},
+		"combined SNP and TDX overrides advertised support": {
+			confidentialType: ConfidentialComputingTypeSNP + "," + ConfidentialComputingTypeTDX,
+			capabilityValue:  string(CapabilitySupported),
+		},
+		"case insensitive TDX overrides advertised support": {
+			confidentialType: "tdx",
+			capabilityValue:  string(CapabilitySupported),
+		},
+		"SNP preserves advertised support": {
+			confidentialType: ConfidentialComputingTypeSNP,
+			capabilityValue:  string(CapabilitySupported),
+			expect:           true,
+		},
+		"non-confidential SKU preserves advertised support": {
+			capabilityValue: string(CapabilitySupported),
+			expect:          true,
+		},
+		"unsupported capability remains unsupported": {
+			capabilityValue: string(CapabilityUnsupported),
+		},
+		"missing capabilities remain unsupported": {},
+	}
+
+	for featureName, feature := range features {
+		t.Run(featureName, func(t *testing.T) {
+			for name, tc := range cases {
+				t.Run(name, func(t *testing.T) {
+					sku := SKU{}
+					if tc.confidentialType != "" {
+						sku.Capabilities = append(sku.Capabilities, &armcompute.ResourceSKUCapabilities{
+							Name:  to.Ptr(CapabilityConfidentialComputingType),
+							Value: to.Ptr(tc.confidentialType),
+						})
+					}
+					if tc.capabilityValue != "" {
+						sku.Capabilities = append(sku.Capabilities, &armcompute.ResourceSKUCapabilities{
+							Name:  to.Ptr(feature.capability),
+							Value: to.Ptr(tc.capabilityValue),
+						})
+					}
+					if diff := cmp.Diff(tc.expect, feature.supported(&sku)); diff != "" {
+						t.Errorf("unexpected support result (-want +got):\n%s", diff)
+					}
+				})
+			}
+		})
+	}
+}
+
 func Test_SKU_IsConfidentialComputingTypeSNP(t *testing.T) {
 	cases := map[string]struct {
 		sku    armcompute.ResourceSKU

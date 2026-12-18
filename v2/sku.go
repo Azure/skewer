@@ -107,15 +107,17 @@ func (s *SKU) IsUltraSSDAvailable() bool {
 }
 
 // IsEphemeralOSDiskSupported returns true when the VM size supports
-// ephemeral OS.
+// ephemeral OS. TDX SKUs are excluded even when the API advertises support.
 func (s *SKU) IsEphemeralOSDiskSupported() bool {
-	return s.HasCapability(EphemeralOSDisk)
+	isTDX, _ := s.IsConfidentialComputingTypeTDX()
+	return !isTDX && s.HasCapability(EphemeralOSDisk)
 }
 
 // IsAcceleratedNetworkingSupported returns true when the VM size supports
-// accelerated networking.
+// accelerated networking. TDX SKUs are excluded even when the API advertises support.
 func (s *SKU) IsAcceleratedNetworkingSupported() bool {
-	return s.HasCapability(AcceleratedNetworking)
+	isTDX, _ := s.IsConfidentialComputingTypeTDX()
+	return !isTDX && s.HasCapability(AcceleratedNetworking)
 }
 
 // IsPremiumIO returns true when the VM size supports PremiumIO.
